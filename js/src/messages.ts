@@ -48,11 +48,15 @@ interface Pending {
   timer: ReturnType<typeof setTimeout>;
 }
 
-/** `/data` on the host of a signaling URL. Text only: React Native's `URL` cannot be changed. */
+/**
+ * `/data` next to the signaling path: `/rtc` is replaced, any other path
+ * keeps its prefix (`wss://host/proxy` gives `wss://host/proxy/data`), as in
+ * the Go and Python SDKs. Text only: React Native's `URL` cannot be changed.
+ */
 export function dataUrl(rtcUrl: string): string {
   const base = rtcUrl.replace(/[?#].*$/, '').replace(/\/+$/, '');
   if (base.endsWith('/rtc')) return `${base.slice(0, -'/rtc'.length)}/data?v=1`;
-  return `${/^[a-z]+:\/\/[^/]+/i.exec(base)?.[0] ?? base}/data?v=1`;
+  return `${base}/data?v=1`;
 }
 
 /** Whether to connect again by ourselves after this close code; otherwise the next `joined` decides (docs/data.md 6). */

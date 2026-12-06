@@ -7,13 +7,15 @@ The room API is the one of the Web SDK (`@purpleume/rtc`): `Room.connect(token)`
 publications, events and errors have the same names and behave the same. What differs is how video
 is shown (`<VideoView>` instead of `<video>` elements) and the setup of the native WebRTC module.
 
-> Preview release (`0.1.0-beta.0`). Screen sharing is not available yet.
+> Preview release (`0.1.0-beta.1`). Screen sharing is not available yet.
 
 ## Requirements
 
 - React Native 0.76 or later (the New Architecture).
 - [`react-native-webrtc`](https://github.com/react-native-webrtc/react-native-webrtc) 124 or later,
-  installed in the app (it is a native module).
+  installed in the app (it is a native module). Tested versions: 155.0.1. npm also accepts later
+  major versions (the peer range has no upper bound); a version joins this list once it has been
+  tested, so pin `react-native-webrtc` to a tested version in the app.
 - Expo: a [development build](https://docs.expo.dev/develop/development-builds/introduction/) with
   the `@config-plugins/react-native-webrtc` config plugin. Expo Go cannot load WebRTC.
 
@@ -87,7 +89,7 @@ Received audio plays by itself; there is nothing to render for it.
 | `track` | | The video track to show. Nothing is shown while `undefined`. |
 | `style` | | Size and position, like any view. |
 | `objectFit` | `cover` | `contain` or `cover`. |
-| `mirror` | mirrored for your own camera | Mirror the picture. |
+| `mirror` | mirrored for your own front camera | Mirror the picture. The back camera, screen shares and remote video are not mirrored. |
 | `visible` | `true` | Whether you show the view (for example from a `FlatList`'s `onViewableItemsChanged`). With `adaptiveStream`, a view that is not shown receives the lowest quality. |
 | `zOrder` | | Stacking order among video views. |
 | `renderCover` | opaque black | What to draw while moderation covers the track (`blur` or `placeholder`). React Native cannot blur a video view, so both are fully covered by default. |

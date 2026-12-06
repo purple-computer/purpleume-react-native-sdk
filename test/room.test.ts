@@ -5,6 +5,7 @@ import { Room } from '../js/src/index.js';
 import type { ConnectOptions } from '../js/src/index.js';
 import { FakeMediaStream, FakeRTCPeerConnection, flush, installFakes, makeToken, wireParticipant, wireTrack, type Fakes, type Msg } from '../js/test/fakes.js';
 import { AdaptiveStream } from '../src/adaptive.js';
+import { mirrorsByDefault } from '../src/mirror.js';
 import { clientPlatform, decodeBase64Url, pageHidden, SDK_NAME, userAgent, webrtcAvailable } from '../src/platform.js';
 import type { Cover, RenderTarget, TargetLayout } from '../src/render.js';
 import { AppState } from './stubs/react-native.js';
@@ -15,9 +16,20 @@ const appState = AppState;
 /** react-native-webrtc's MediaStream has toURL(), which RTCView takes. */
 class RnMediaStream extends FakeMediaStream {
   private static next = 0;
+  /** Streams made and not yet released (react-native-webrtc keeps a native stream for each). */
+  static readonly live = new Set<RnMediaStream>();
   readonly url = `stream-${++RnMediaStream.next}`;
+  releasedTracks: boolean | undefined;
+  constructor(tracks: never[] = []) {
+    super(tracks);
+    RnMediaStream.live.add(this);
+  }
   toURL(): string {
     return this.url;
+  }
+  release(releaseTracks = true): void {
+    this.releasedTracks = releaseTracks;
+    RnMediaStream.live.delete(this);
   }
 }
 impl.PeerConnection = FakeRTCPeerConnection as never;
@@ -171,7 +183,7 @@ describe('room on React Native', () => {
   it('joins with the React Native client info', async () => {
     await connect();
     const join = f.server.conn.received[0]!;
-    expect(join['client']).toEqual({ sdk: 'react-native', version: '0.1.0-beta.0', platform: 'android/34' });
+    expect(join['client']).toEqual({ sdk: 'react-native', version: '0.1.0-beta.1', platform: 'android/34' });
   });
 
   it('publishes the camera captured through react-native-webrtc and shows it mirrored-as-local in a view', async () => {
@@ -208,6 +220,45 @@ describe('room on React Native', () => {
 
     (pub.track as unknown as { detach(t: RenderTarget): void }).detach(view);
     expect(view.url).toBeUndefined();
+  });
+
+  it('releases the stream a view stops showing, without its tracks (attach again, capture again, detach)', async () => {
+    const room = await connect();
+    const cam = await room.localParticipant.publishCamera();
+    const track = cam.track as unknown as { attach(t: RenderTarget): void; detach(t: RenderTarget): void };
+    const before = RnMediaStream.live.size;
+    const view = target();
+    for (let i = 0; i < 5; i++) {
+      track.attach(view);
+      track.detach(view);
+    }
+    expect(RnMediaStream.live.size).toBe(before);
+    track.attach(view);
+    expect(RnMediaStream.live.size).toBe(before + 1);
+    // Capturing again (back from the background) swaps the stream in the view.
+    appState.set('background');
+    await flush();
+    appState.set('active');
+    await flush();
+    expect(RnMediaStream.live.size).toBe(before + 1);
+    track.detach(view);
+    expect(RnMediaStream.live.size).toBe(before);
+    expect(cam.track.mediaStreamTrack.readyState).toBe('live');
+  });
+
+  it('mirrors only the own front camera by default', async () => {
+    const room = await connect();
+    const cam = await room.localParticipant.publishCamera();
+    expect(mirrorsByDefault(cam.track, true)).toBe(true);
+    (cam.track.mediaStreamTrack as unknown as { settings: Record<string, unknown> }).settings = { facingMode: 'environment' };
+    expect(mirrorsByDefault(cam.track, true)).toBe(false);
+    (cam.track.mediaStreamTrack as unknown as { settings: Record<string, unknown> }).settings = { facingMode: 'user' };
+    expect(mirrorsByDefault(cam.track, true)).toBe(true);
+    expect(mirrorsByDefault({ source: 'screen', mediaStreamTrack: {} }, true)).toBe(false);
+    expect(mirrorsByDefault(cam.track, false)).toBe(false);
+    expect(mirrorsByDefault(undefined, true)).toBe(false);
+    // A track whose settings cannot be read is taken as the front camera.
+    expect(mirrorsByDefault({ source: 'camera', mediaStreamTrack: { getSettings: () => { throw new Error('x'); } } }, true)).toBe(true);
   });
 
   it('captures the camera again on every return from the background, though its track still looks live', async () => {

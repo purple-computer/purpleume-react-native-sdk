@@ -52,19 +52,45 @@ export function createTarget(kind: 'audio' | 'video'): RenderTarget {
   };
 }
 
+/**
+ * The stream each target shows. react-native-webrtc keeps a native stream for
+ * every `new MediaStream` until `release()`: the one a target stops showing
+ * is released (without its tracks, which the SDK owns), so attaching again
+ * and capturing again do not pile streams up.
+ */
+const shownStreams = new WeakMap<RenderTarget, MediaStream>();
+
+function show(el: RenderTarget, media: MediaStreamTrack | undefined, local?: boolean): void {
+  const old = shownStreams.get(el);
+  const stream = media ? new MediaStream([media as never]) : undefined;
+  if (stream) shownStreams.set(el, stream);
+  else shownStreams.delete(el);
+  el.setStream(stream, local);
+  releaseStream(old);
+}
+
+function releaseStream(stream: MediaStream | undefined): void {
+  if (!stream) return;
+  try {
+    (stream as unknown as { release?(releaseTracks?: boolean): void }).release?.(false);
+  } catch {
+    // Already released: nothing is left to free.
+  }
+}
+
 /** Show `media` in `el`. */
 export function bindMedia(el: RenderTarget, media: MediaStreamTrack, local: boolean): void {
-  el.setStream(new MediaStream([media as never]), local);
+  show(el, media, local);
 }
 
 /** Stop showing `media` in `el`. */
 export function unbindMedia(el: RenderTarget, _media: MediaStreamTrack): void {
-  el.setStream(undefined);
+  show(el, undefined);
 }
 
 /** Show `next` in `el` in place of `old`. */
 export function swapMedia(el: RenderTarget, _old: MediaStreamTrack, next: MediaStreamTrack): void {
-  el.setStream(new MediaStream([next as never]));
+  show(el, next);
 }
 
 /** React Native has no autoplay policy: playback starts by itself and is never blocked. */

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from 
 import { StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { RTCView } from 'react-native-webrtc';
 import type { Track } from '../js/src/api.js';
+import { mirrorsByDefault } from './mirror.js';
 import type { Cover, RenderTarget, TargetLayout } from './render.js';
 
 /** Props of {@link VideoView}. */
@@ -11,7 +12,11 @@ export interface VideoViewProps {
   style?: StyleProp<ViewStyle>;
   /** How the video fills the view. Default `cover`. */
   objectFit?: 'contain' | 'cover';
-  /** Mirror the picture. Default: mirrored for the local participant's own camera. */
+  /**
+   * Mirror the picture. Default: mirrored for the local participant's own
+   * camera, except the back camera (`facingMode: 'environment'`). Screen
+   * shares and remote video are not mirrored.
+   */
   mirror?: boolean;
   /**
    * Whether the application shows this view (for example from a FlatList's
@@ -99,7 +104,7 @@ export function VideoView(props: VideoViewProps): ReactElement {
         <RTCView
           streamURL={shown.url}
           objectFit={objectFit}
-          mirror={mirror ?? shown.local}
+          mirror={mirror ?? mirrorsByDefault(track, shown.local)}
           style={StyleSheet.absoluteFill}
           {...(zOrder !== undefined ? { zOrder } : {})}
         />
