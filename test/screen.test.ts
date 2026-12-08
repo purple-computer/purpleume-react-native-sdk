@@ -1,4 +1,4 @@
-// O3 KU7: a screen share larger than the room's class allows for screens is
+// A screen share larger than the room's class allows for screens is
 // sent scaled down. React Native runs the Web SDK's code (sdk/js/src/media.ts
 // keeps the rule); this runs it with this package's platform modules.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

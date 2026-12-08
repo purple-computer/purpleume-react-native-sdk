@@ -7,7 +7,7 @@ The room API is the one of the Web SDK (`@purpleume/rtc`): `Room.connect(token)`
 publications, events and errors have the same names and behave the same. What differs is how video
 is shown (`<VideoView>` instead of `<video>` elements) and the setup of the native WebRTC module.
 
-> Preview release (`0.1.0-beta.1`). Screen sharing is not available yet.
+> Preview release (`0.1.0-beta.2`). Screen sharing is not available yet.
 
 ## Requirements
 
@@ -29,7 +29,8 @@ cd ios && pod install
 Camera and microphone permissions are the app's:
 
 - Android: `CAMERA`, `RECORD_AUDIO` and `MODIFY_AUDIO_SETTINGS` in `AndroidManifest.xml`, requested
-  at run time before publishing.
+  at run time before publishing, and `ACCESS_NETWORK_STATE`, which needs no request at run time.
+  Without `ACCESS_NETWORK_STATE`, react-native-webrtc stops the app when a call starts.
 - iOS: `NSCameraUsageDescription` and `NSMicrophoneUsageDescription` in `Info.plist`.
 
 ## Join a room and show video
@@ -96,6 +97,14 @@ Received audio plays by itself; there is nothing to render for it.
 
 With `adaptiveStream`, each view's height (in physical pixels) picks the quality it receives, as in
 the browser.
+
+When the account's moderation is paused (the Free plan's monthly moderation minutes or its free
+allowance are used up, or the sign-up is under review), the `moderation` event fires with
+`state: 'paused'`, `reason` (`'quota'`, `'review'`; treat others as opaque) and, when known,
+`resumesAt` (a `Date`); `publication.moderation` is `'paused'` and `publication.moderationPause` holds
+`{ reason, resumesAt }`. No video is analysed (with fail mode `open` it keeps
+flowing, with `closed` the server holds it back), and `VideoView` draws no cover over it.
+`state: 'resumed'` ends the pause. What to do with video that is not analysed is your choice.
 
 ## Background
 

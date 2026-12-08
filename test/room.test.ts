@@ -183,7 +183,7 @@ describe('room on React Native', () => {
   it('joins with the React Native client info', async () => {
     await connect();
     const join = f.server.conn.received[0]!;
-    expect(join['client']).toEqual({ sdk: 'react-native', version: '0.1.0-beta.1', platform: 'android/34' });
+    expect(join['client']).toEqual({ sdk: 'react-native', version: '0.1.0-beta.2', platform: 'android/34' });
   });
 
   it('publishes the camera captured through react-native-webrtc and shows it mirrored-as-local in a view', async () => {
@@ -220,6 +220,29 @@ describe('room on React Native', () => {
 
     (pub.track as unknown as { detach(t: RenderTarget): void }).detach(view);
     expect(view.url).toBeUndefined();
+  });
+
+  it('draws no cover over a track whose moderation is paused, even with fail mode closed', async () => {
+    f.server.participants = [wireParticipant(7, [wireTrack('tr_a')])];
+    f.server.moderation = { enabled: true, available: true, failMode: 'closed', processedIn: 'sjc' };
+    const room = await connect();
+    await flush();
+    const pub = room.remoteParticipants.get('user-7')!.publications.get('tr_a')!;
+    const view = target();
+    (pub.track as unknown as { attach(t: RenderTarget): void }).attach(view);
+    const seen: Msg[] = [];
+    room.on('moderation', (e) => seen.push(e as unknown as Msg));
+    f.server.conn.send({ type: 'moderation', trackSid: 'tr_a', participantSid: 'pa_remote_7', state: 'paused', reason: 'quota', resumesAt: '2027-01-07T00:00:00Z' });
+    f.server.conn.send({ type: 'moderationStatus', available: false, failMode: 'closed' });
+    await flush();
+    expect(pub.moderation).toBe('paused');
+    expect(pub.moderationPause).toEqual({ reason: 'quota', resumesAt: new Date('2027-01-07T00:00:00Z') });
+    expect(view.cover).toBe('none');
+    expect(seen[0]).toMatchObject({ state: 'paused', reason: 'quota' });
+    f.server.conn.send({ type: 'moderation', trackSid: 'tr_a', participantSid: 'pa_remote_7', state: 'resumed' });
+    await flush();
+    expect(pub.moderation).toBe('clear');
+    expect(seen[1]).toMatchObject({ state: 'resumed' });
   });
 
   it('releases the stream a view stops showing, without its tracks (attach again, capture again, detach)', async () => {
