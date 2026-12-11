@@ -7,7 +7,7 @@ The room API is the one of the Web SDK (`@purpleume/rtc`): `Room.connect(token)`
 publications, events and errors have the same names and behave the same. What differs is how video
 is shown (`<VideoView>` instead of `<video>` elements) and the setup of the native WebRTC module.
 
-> Preview release (`0.1.0-beta.3`). Screen sharing is not available yet.
+> Preview release (`0.1.0-beta.4`). Screen sharing is not available yet.
 
 ## Requirements
 
