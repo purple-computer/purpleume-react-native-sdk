@@ -183,7 +183,7 @@ describe('room on React Native', () => {
   it('joins with the React Native client info', async () => {
     await connect();
     const join = f.server.conn.received[0]!;
-    expect(join['client']).toEqual({ sdk: 'react-native', version: '0.1.0-beta.2', platform: 'android/34' });
+    expect(join['client']).toEqual({ sdk: 'react-native', version: '0.1.0-beta.3', platform: 'android/34' });
   });
 
   it('publishes the camera captured through react-native-webrtc and shows it mirrored-as-local in a view', async () => {
